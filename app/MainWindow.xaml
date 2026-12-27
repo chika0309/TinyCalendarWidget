@@ -1,0 +1,123 @@
+<Window x:Class="CalendarWidget.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TinyCalendar Widget"
+        Icon="pack://application:,,,/icon.ico"
+        Width="760" Height="420"
+        MinWidth="320" MinHeight="200"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="False"
+        ResizeMode="CanResize">
+    <Window.Resources>
+        <!-- ヘッダー用のフラットなボタン（背景・枠なしで目立たせない） -->
+        <Style x:Key="FlatHeaderButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6,2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Opacity" Value="0.8"/>
+        </Style>
+    </Window.Resources>
+    <Border x:Name="RootBorder" CornerRadius="8" BorderThickness="1"
+            BorderBrush="#40FFFFFF" Background="#D920242B">
+        <Border.ContextMenu>
+            <!-- 設定・終了などはヘッダーから外し、右クリックメニューに集約する -->
+            <ContextMenu x:Name="WidgetContextMenu" Opened="WidgetContextMenu_Opened">
+                <MenuItem Header="更新" Click="CtxRefresh_Click"/>
+                <MenuItem Header="設定" Click="CtxSettings_Click"/>
+                <MenuItem Header="今日に戻る" Click="CtxToday_Click"/>
+                <Separator/>
+                <MenuItem Header="リスト表示" IsCheckable="True"
+                          Tag="ListView" Click="CtxListView_Click"/>
+                <MenuItem Header="クリック透過 ON/OFF" IsCheckable="True"
+                          Tag="ClickThrough" Click="CtxClickThrough_Click"/>
+                <MenuItem Header="元のサイズ・位置に戻す" Click="CtxRestoreGeometry_Click"/>
+                <MenuItem Header="非表示" Click="CtxHide_Click"/>
+                <Separator/>
+                <MenuItem Header="終了" Click="CtxExit_Click"/>
+            </ContextMenu>
+        </Border.ContextMenu>
+        <Grid Margin="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- ヘッダー：最小限（アプリ名／＜／期間（クリックで月ジャンプ）／＞／⌂／更新・設定アイコン） -->
+            <Grid Grid.Row="0" x:Name="HeaderGrid" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TitleText" Grid.Column="0" Text="TinyCalendarWidget"
+                           FontWeight="Bold" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+                <Button x:Name="PrevWeekButton" Grid.Column="1" Content="＜"
+                        Style="{StaticResource FlatHeaderButton}"
+                        ToolTip="前週へ"
+                        VerticalAlignment="Center" Click="PrevWeekButton_Click"/>
+                <TextBlock x:Name="RangeText" Grid.Column="2" Text=""
+                           VerticalAlignment="Center" Cursor="Hand"
+                           ToolTip="クリックで月を選んでジャンプ"
+                           TextTrimming="CharacterEllipsis"
+                           MouseLeftButtonUp="RangeText_MouseLeftButtonUp"/>
+                <Button x:Name="NextWeekButton" Grid.Column="3" Content="＞"
+                        Style="{StaticResource FlatHeaderButton}"
+                        ToolTip="翌週へ"
+                        VerticalAlignment="Center" Click="NextWeekButton_Click"/>
+                <Button x:Name="TodayButton" Grid.Column="4" Content="⌂"
+                        Style="{StaticResource FlatHeaderButton}"
+                        FontSize="15" Opacity="0.8"
+                        ToolTip="今日に戻る"
+                        VerticalAlignment="Center" Click="TodayButton_Click"/>
+                <Button x:Name="RefreshButton" Grid.Column="6" Content="↻"
+                        Style="{StaticResource FlatHeaderButton}"
+                        FontSize="16" Opacity="0.75"
+                        ToolTip="更新"
+                        VerticalAlignment="Center" Click="RefreshButton_Click"/>
+                <Button x:Name="SettingsButton" Grid.Column="7" Content="⚙"
+                        Style="{StaticResource FlatHeaderButton}"
+                        FontSize="14" Opacity="0.75"
+                        ToolTip="設定"
+                        VerticalAlignment="Center" Click="SettingsButton_Click"/>
+            </Grid>
+
+            <!-- 曜日見出し（日曜始まり） -->
+            <Grid Grid.Row="1" x:Name="WeekdayGrid" Margin="0,6,0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <!-- カレンダー本体（コードで構築） -->
+            <Grid Grid.Row="2" x:Name="CalendarGrid"/>
+
+            <!-- リスト表示（コードで構築。予定・祝日・今日だけを日ごとに並べる） -->
+            <ScrollViewer Grid.Row="2" x:Name="ListScroll" Visibility="Collapsed"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ListPanel"/>
+            </ScrollViewer>
+
+            <TextBlock Grid.Row="3" x:Name="StatusText" Text=""
+                       FontSize="10" Opacity="0.75" Margin="0,4,0,0"/>
+        </Grid>
+    </Border>
+</Window>

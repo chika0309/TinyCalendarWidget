@@ -1,0 +1,23 @@
+<Window x:Class="CalendarWidget.DayDetailWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="予定の詳細"
+        Icon="pack://application:,,,/icon.ico"
+        Width="360" Height="400"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="EventsPanel"/>
+        </ScrollViewer>
+
+        <Button Grid.Row="1" Content="閉じる" Padding="14,4"
+                HorizontalAlignment="Right" Margin="0,10,0,0"
+                Click="CloseButton_Click"/>
+    </Grid>
+</Window>

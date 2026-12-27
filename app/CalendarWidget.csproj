@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Allow building on non-Windows machines (CI / this Linux VM) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Product>TinyCalendar Widget</Product>
+    <Title>TinyCalendar Widget</Title>
+    <AssemblyName>TinyCalendarWidget</AssemblyName>
+    <Version>0.0.11</Version>
+    <FileVersion>0.0.11.0</FileVersion>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <!-- RootNamespace stays "CalendarWidget" on purpose: code namespaces are unchanged. -->
+    <RootNamespace>CalendarWidget</RootNamespace>
+    <ApplicationManifest></ApplicationManifest>
+    <PublishSingleFile>false</PublishSingleFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Window icons are loaded via pack://application:,,,/icon.ico -->
+    <Resource Include="icon.ico" />
+  </ItemGroup>
+
+  <!-- No NuGet packages on purpose: Google OAuth / Calendar REST is done
+       with raw HttpClient, DPAPI with P/Invoke, so the app stays tiny. -->
+
+</Project>

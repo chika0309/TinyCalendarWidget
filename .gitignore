@@ -1,0 +1,14 @@
+# build output
+bin/
+obj/
+publish/
+
+# distribution archives (attached to GitHub Releases instead)
+*.zip
+
+# local settings / caches (never commit: contains encrypted secrets at user PCs,
+# and none of it belongs in the repo)
+settings.json
+events-cache.json
+holidays-*.json
+startup.log
