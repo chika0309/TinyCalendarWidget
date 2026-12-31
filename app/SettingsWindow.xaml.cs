@@ -706,6 +706,27 @@ public partial class SettingsWindow : Window
         }
     }
 
+    /// <summary>同梱の README（セットアップ手順）を開く。無ければ GitHub のリポジトリを開く。</summary>
+    private void OpenGuideButton_Click(object sender, RoutedEventArgs e)
+    {
+        string local = System.IO.Path.Combine(AppContext.BaseDirectory, "README.txt");
+        string target = System.IO.File.Exists(local)
+            ? local
+            : "https://github.com/chika0309/TinyCalendarWidget";
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = target,
+                UseShellExecute = true,
+            });
+        }
+        catch
+        {
+            StatusText.Text = $"手順を開けませんでした。場所: {target}";
+        }
+    }
+
     // ------------------------------------------------------------------
     // アップデート確認
     // ------------------------------------------------------------------

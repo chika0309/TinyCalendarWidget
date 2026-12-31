@@ -12,8 +12,8 @@
     <Product>TinyCalendar Widget</Product>
     <Title>TinyCalendar Widget</Title>
     <AssemblyName>TinyCalendarWidget</AssemblyName>
-    <Version>0.2.1</Version>
-    <FileVersion>0.2.1.0</FileVersion>
+    <Version>0.2.2</Version>
+    <FileVersion>0.2.2.0</FileVersion>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <!-- RootNamespace stays "CalendarWidget" on purpose: code namespaces are unchanged. -->
     <RootNamespace>CalendarWidget</RootNamespace>
@@ -24,6 +24,12 @@
   <ItemGroup>
     <!-- Window icons are loaded via pack://application:,,,/icon.ico -->
     <Resource Include="icon.ico" />
+    <!-- セットアップ手順（README）を exe と同じフォルダに同梱する。
+         設定画面のボタンからそのまま開けるようにするため -->
+    <None Include="README.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
   </ItemGroup>
 
   <!-- No NuGet packages on purpose: Google OAuth / Calendar REST is done

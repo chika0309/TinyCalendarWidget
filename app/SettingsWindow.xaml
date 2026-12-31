@@ -23,14 +23,19 @@
                 <Separator Margin="0,12"/>
 
                 <TextBlock Text="① Googleアカウントで連携（任意）" FontWeight="Bold"/>
-                <TextBlock Text="Googleアカウントでログインして取得します。OAuthクライアントの作成が必要です（手順はREADME）。"
+                <TextBlock Text="Googleアカウントでログインして取得します。OAuthクライアントの作成が必要です。"
+                           TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
+                <Button x:Name="OpenGuideButton" Content="セットアップ手順を開く（README）"
+                        Padding="10,3" Margin="0,6,0,0" HorizontalAlignment="Left"
+                        Click="OpenGuideButton_Click"/>
+                <TextBlock Text="手順はアプリに同梱の README に書いてあります。上のボタンで開けます（ネット版は GitHub のリポジトリにもあります）。"
                            TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
                 <TextBlock Text="OAuthクライアント（ご自身の Google Cloud で作成）" Margin="0,8,0,0"/>
                 <TextBlock Text="クライアントID" Margin="0,8,0,2"/>
                 <TextBox x:Name="ClientIdBox"/>
                 <TextBlock Text="クライアントシークレット" Margin="0,8,0,2"/>
                 <PasswordBox x:Name="ClientSecretBox"/>
-                <TextBlock Text="※ アプリを「本番環境」に公開していないと連携は7日で切れます。手順は README を参照してください。"
+                <TextBlock Text="※ アプリを「本番環境」に公開していないと連携は7日で切れます。公開の手順も README にあります。"
                            TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
 
                 <Separator Margin="0,12"/>
@@ -57,7 +62,7 @@
                 <TextBlock Text="② iCalアドレスで取得（任意）" FontWeight="Bold"/>
                 <TextBlock Text="カレンダーの「iCal形式の非公開アドレス」を貼るだけ。OAuth不要で、いちばん簡単です。"
                            TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
-                <TextBlock Text="Google カレンダーの「iCal形式の非公開アドレス」などを貼ると、そのカレンダーだけを取得できます。非公開アドレスは暗号化して保存します。手順は README を参照してください。"
+                <TextBlock Text="Google カレンダーの「iCal形式の非公開アドレス」などを貼ると、そのカレンダーだけを取得できます。非公開アドレスは暗号化して保存します。アドレスの取り方は、① の「セットアップ手順を開く」から README を参照してください。"
                            TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
                 <StackPanel x:Name="ICalPanel" Margin="0,6,0,0"/>
 
