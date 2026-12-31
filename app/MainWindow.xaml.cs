@@ -1329,12 +1329,12 @@ public partial class MainWindow : Window
         {
             // byDate 側で「終日を先に、次に開始時刻順」に並んでいる。
             // 終日予定はタイトルだけ、時刻ありは「HH:mm タイトル」。
-            // 1行表示で、セル幅を超えた後半は切り捨てる（ユーザー了承済み）。
+            // 時刻とタイトルの2段表示（CalendarDeck と同じ）。各段とも
+            // セル幅を超えた後半は切り捨てる。
             var dayEvents = cellEvents!;
             const int maxLines = 3;
             foreach (var ev in dayEvents.Take(maxLines))
             {
-                string label = ev.IsAllDay ? ev.Title : $"{ev.Start:HH:mm} {ev.Title}";
                 var chip = new Border
                 {
                     Background = new SolidColorBrush(ParseColor(ev.ColorHex, Colors.SteelBlue)),
@@ -1342,14 +1342,26 @@ public partial class MainWindow : Window
                     Margin = new Thickness(0, 1, 0, 0),
                     Padding = new Thickness(2, 0, 2, 0),
                 };
-                var t = new TextBlock
+                // CalendarDeck と同じく、時刻とタイトルを2段で表示する
+                var chipPanel = new StackPanel();
+                var timeLine = new TextBlock
                 {
-                    Text = label,
+                    Text = ev.IsAllDay ? "終日" : $"{ev.Start:HH:mm}",
+                    FontSize = Math.Max(8, EffFontSize - 3),
+                    Foreground = System.Windows.Media.Brushes.White,
+                    Opacity = 0.85,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                };
+                var titleLine = new TextBlock
+                {
+                    Text = ev.Title,
                     FontSize = Math.Max(8, EffFontSize - 2),
                     Foreground = System.Windows.Media.Brushes.White,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 };
-                chip.Child = t;
+                chipPanel.Children.Add(timeLine);
+                chipPanel.Children.Add(titleLine);
+                chip.Child = chipPanel;
                 // Google の予定チップはドラッグで別日へ動かせる（日付変更）
                 if (ev.IsGoogleEvent)
                 {
