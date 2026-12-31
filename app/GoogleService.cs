@@ -12,7 +12,9 @@ namespace CalendarWidget;
 /// <summary>
 /// Google OAuth 2.0（ループバック + PKCE）と Calendar REST API を
 /// HttpClient だけで実装する。Google.Apis 系 NuGet は使わない。
-/// スコープは読み取り専用（calendar.readonly + userinfo.email）。
+/// スコープは calendar（予定の読み書き＋カレンダー一覧）+ userinfo.email。
+/// v0.1.0 以前の読み取り専用スコープで連携したアカウントは、書き込み時に
+/// 403 になるため、設定画面から連携し直しが必要（書き込み側で案内する）。
 /// </summary>
 public sealed class GoogleService
 {
@@ -22,7 +24,7 @@ public sealed class GoogleService
     private const string CalendarBase = "https://www.googleapis.com/calendar/v3";
 
     private const string Scope =
-        "https://www.googleapis.com/auth/calendar.readonly " +
+        "https://www.googleapis.com/auth/calendar " +
         "https://www.googleapis.com/auth/userinfo.email openid";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
@@ -263,7 +265,20 @@ public sealed class GoogleService
                     Description = item.TryGetProperty("description", out var desc)
                         ? StripHtml(desc.GetString() ?? "") : "",
                     ColorHex = calendar.EffectiveColor,
+                    RecurringEventId = item.TryGetProperty("recurringEventId", out var rid)
+                        ? rid.GetString() ?? "" : "",
+                    HasRecurrenceRule = item.TryGetProperty("recurrence", out _),
                 };
+
+                if (item.TryGetProperty("originalStart", out var osEl))
+                {
+                    if (osEl.TryGetProperty("dateTime", out var odt) &&
+                        DateTimeOffset.TryParse(odt.GetString(), out var odto))
+                        ev.OriginalStart = odto.LocalDateTime;
+                    else if (osEl.TryGetProperty("date", out var od) &&
+                             DateTime.TryParse(od.GetString(), out var odate))
+                        ev.OriginalStart = odate.Date;
+                }
 
                 if (startEl.TryGetProperty("dateTime", out var dt) &&
                     DateTimeOffset.TryParse(dt.GetString(), out var dto))
@@ -294,6 +309,70 @@ public sealed class GoogleService
         } while (pageToken != null);
 
         return result;
+    }
+
+    // ------------------------------------------------------------------
+    // 予定の書き込み（登録・編集・削除）
+    // ------------------------------------------------------------------
+    private string EventUrl(string calendarId, string? eventId = null) =>
+        CalendarBase + "/calendars/" + Uri.EscapeDataString(calendarId) + "/events" +
+        (eventId == null ? "" : "/" + Uri.EscapeDataString(eventId));
+
+    /// <summary>予定を新規登録する。</summary>
+    public async Task InsertEventAsync(AccountSettings account, string calendarId, string jsonBody, CancellationToken ct = default)
+    {
+        string token = await GetAccessTokenAsync(account, ct);
+        await SendJsonAsync(HttpMethod.Post, EventUrl(calendarId), token, jsonBody, ct);
+    }
+
+    /// <summary>予定を部分更新する（送った項目だけが変わる）。</summary>
+    public async Task PatchEventAsync(AccountSettings account, string calendarId, string eventId, string jsonBody, CancellationToken ct = default)
+    {
+        string token = await GetAccessTokenAsync(account, ct);
+        await SendJsonAsync(new HttpMethod("PATCH"), EventUrl(calendarId, eventId), token, jsonBody, ct);
+    }
+
+    /// <summary>予定を削除する。繰り返しの回IDを消すとその回だけが除外される。</summary>
+    public async Task DeleteEventAsync(AccountSettings account, string calendarId, string eventId, CancellationToken ct = default)
+    {
+        string token = await GetAccessTokenAsync(account, ct);
+        using var req = new HttpRequestMessage(HttpMethod.Delete, EventUrl(calendarId, eventId));
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var res = await Http.SendAsync(req, ct);
+        if (!res.IsSuccessStatusCode)
+        {
+            string body = await res.Content.ReadAsStringAsync(ct);
+            throw WrapWriteError(res.StatusCode, body);
+        }
+    }
+
+    /// <summary>予定1件の生JSONを取得する（繰り返しの親予定の編集用）。</summary>
+    public async Task<JsonElement> GetEventJsonAsync(AccountSettings account, string calendarId, string eventId, CancellationToken ct = default)
+    {
+        string token = await GetAccessTokenAsync(account, ct);
+        using var doc = await GetJsonAsync(EventUrl(calendarId, eventId), token, ct);
+        return doc.RootElement.Clone();
+    }
+
+    private async Task SendJsonAsync(HttpMethod method, string url, string accessToken, string jsonBody, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(method, url);
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+        using var res = await Http.SendAsync(req, ct);
+        string body = await res.Content.ReadAsStringAsync(ct);
+        if (!res.IsSuccessStatusCode)
+            throw WrapWriteError(res.StatusCode, body);
+    }
+
+    /// <summary>書き込みエラーを、利用者向けの言葉に寄せて包む。403 は旧スコープ連携の可能性が高い。</summary>
+    private static InvalidOperationException WrapWriteError(System.Net.HttpStatusCode status, string body)
+    {
+        if ((int)status == 403)
+            return new InvalidOperationException(
+                "Google への書き込みが許可されませんでした。読み取り専用の権限で連携しているアカウントは書き込めません。" +
+                "設定画面でそのアカウントを一度削除し、追加し直してください（連携のやり直しで書き込み権限が付きます）。\n" + body);
+        return new InvalidOperationException($"Google API エラー ({(int)status}): {body}");
     }
 
     /// <summary>

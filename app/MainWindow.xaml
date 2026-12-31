@@ -27,6 +27,7 @@
             <!-- 設定・終了などはヘッダーから外し、右クリックメニューに集約する -->
             <ContextMenu x:Name="WidgetContextMenu" Opened="WidgetContextMenu_Opened">
                 <MenuItem Header="更新" Click="CtxRefresh_Click"/>
+                <MenuItem Header="予定を追加" Click="CtxAddEvent_Click"/>
                 <MenuItem Header="設定" Click="CtxSettings_Click"/>
                 <MenuItem Header="今日に戻る" Click="CtxToday_Click"/>
                 <Separator/>
@@ -116,8 +117,12 @@
                 <StackPanel x:Name="ListPanel"/>
             </ScrollViewer>
 
-            <TextBlock Grid.Row="3" x:Name="StatusText" Text=""
-                       FontSize="10" Opacity="0.75" Margin="0,4,0,0"/>
+            <Grid Grid.Row="3" Margin="0,4,0,0">
+                <TextBlock x:Name="StatusText" Text=""
+                           FontSize="10" Opacity="0.75" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="VersionText" Text=""
+                           FontSize="10" Opacity="0.6" HorizontalAlignment="Right"/>
+            </Grid>
         </Grid>
     </Border>
 </Window>

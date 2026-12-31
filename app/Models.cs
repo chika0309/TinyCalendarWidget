@@ -142,6 +142,21 @@ public sealed class CalendarEventItem
     public DateTime End { get; set; }
     public bool IsAllDay { get; set; }
 
+    /// <summary>繰り返し予定の回のとき、その親（マスター）予定のID。単発なら空。</summary>
+    public string RecurringEventId { get; set; } = "";
+
+    /// <summary>繰り返し予定の回の本来の開始日時（親の繰り返し基準）。単発なら null。</summary>
+    public DateTime? OriginalStart { get; set; }
+
+    /// <summary>繰り返し予定かどうか（回・親のどちらでも true）。</summary>
+    public bool IsRecurring => !string.IsNullOrEmpty(RecurringEventId) || HasRecurrenceRule;
+
+    /// <summary>この予定自身に繰り返しルールが付いているか（親予定のとき true）。</summary>
+    public bool HasRecurrenceRule { get; set; }
+
+    /// <summary>Google 連携の予定かどうか（iCal は読み取り専用なので false）。書き込み可否の判定に使う。</summary>
+    public bool IsGoogleEvent => !string.IsNullOrEmpty(AccountId);
+
     /// <summary>この予定が属するカレンダーの表示色（#RRGGBB）。</summary>
     public string ColorHex { get; set; } = "#3B82F6";
 }

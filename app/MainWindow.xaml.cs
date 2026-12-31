@@ -24,6 +24,9 @@ public partial class MainWindow : Window
             ? _settings.FontScalePercent
             : 100) / 100.0;
 
+    // ドラッグ完了直後のセルクリック（詳細窓が開く）を1回だけ抑止する
+    private bool _suppressNextCellClick;
+
     private List<CalendarEventItem> _events = new();
     private Dictionary<DateOnly, string> _holidays = new();
     private DateTime _anchorSunday;
@@ -55,6 +58,7 @@ public partial class MainWindow : Window
         EnsureOnScreen();
         ApplyVisualSettings();
         BuildWeekdayHeader();
+        VersionText.Text = "v" + UpdateChecker.CurrentVersion;
 
         // オフラインキャッシュを先に描いて、起動直後から予定が見えるようにする
         var cache = SettingsService.LoadEventCache();
@@ -535,6 +539,8 @@ public partial class MainWindow : Window
     }
 
     private async void CtxRefresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+    private void CtxAddEvent_Click(object sender, RoutedEventArgs e) => OpenEditorNew(DateTime.Today);
 
     private void CtxSettings_Click(object sender, RoutedEventArgs e) => OpenSettings();
 
@@ -1054,17 +1060,198 @@ public partial class MainWindow : Window
         }
     }
 
+    // ------------------------------------------------------------------
+    // 予定の登録・編集・削除（Google カレンダーのみ。iCal は読み取り専用）
+    // ------------------------------------------------------------------
+    private List<CalendarChoice> WritableChoices()
+    {
+        var list = new List<CalendarChoice>();
+        foreach (var account in _settings.Accounts)
+            foreach (var cal in account.Calendars)
+                list.Add(new CalendarChoice { Account = account, Calendar = cal });
+        return list;
+    }
+
+    private AccountSettings? FindAccount(string accountId) =>
+        _settings.Accounts.FirstOrDefault(a => a.Id == accountId);
+
+    /// <summary>詳細窓を開き、追加・編集・削除のリクエストをここで処理する。</summary>
+    private void OpenDayDetail(DateTime date, List<CalendarEventItem> dayEvents)
+    {
+        var win = new DayDetailWindow(date, dayEvents, WritableChoices().Count > 0) { Owner = this };
+        win.AddRequested += d => { win.Close(); OpenEditorNew(d); };
+        win.EditRequested += ev => { win.Close(); _ = OpenEditorEditAsync(ev); };
+        win.DeleteRequested += ev => { win.Close(); _ = DeleteEventFlowAsync(ev); };
+        win.Show();
+    }
+
+    private void OpenEditorNew(DateTime date)
+    {
+        var choices = WritableChoices();
+        if (choices.Count == 0) return;
+        var draft = new EventDraft
+        {
+            Start = date.AddHours(9),
+            End = date.AddHours(10),
+            ReminderMinutes = -1,
+        };
+        var editor = new EventEditorWindow("予定を追加", choices, choices[0], draft,
+            allowCalendarSelect: true, allowRecurrenceEdit: true) { Owner = this };
+        if (editor.ShowDialog() != true || editor.Selected == null) return;
+        _ = InsertDraftAsync(editor.Selected, editor.Draft);
+    }
+
+    private async Task InsertDraftAsync(CalendarChoice choice, EventDraft draft)
+    {
+        try
+        {
+            await _google.InsertEventAsync(choice.Account, choice.Calendar.Id, draft.ToJson());
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(this, ex.Message, "予定を追加できませんでした",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task OpenEditorEditAsync(CalendarEventItem ev)
+    {
+        var account = FindAccount(ev.AccountId);
+        if (account == null) return;
+
+        bool all = false;
+        if (ev.IsRecurring)
+        {
+            var scope = new RecurScopeWindow("編集") { Owner = this };
+            if (scope.ShowDialog() != true) return;
+            all = scope.AllInstances;
+        }
+
+        try
+        {
+            EventDraft draft;
+            string targetId;
+            bool recurEditable;
+            if (all && !string.IsNullOrEmpty(ev.RecurringEventId))
+            {
+                var master = await _google.GetEventJsonAsync(account, ev.CalendarId, ev.RecurringEventId);
+                draft = EventDraft.FromJson(master);
+                targetId = ev.RecurringEventId;
+                recurEditable = true;
+            }
+            else
+            {
+                draft = EventDraft.FromEventItem(ev);
+                targetId = ev.Id;
+                recurEditable = !ev.IsRecurring;
+            }
+
+            var choices = WritableChoices();
+            var preselect = choices.FirstOrDefault(c =>
+                c.Account.Id == ev.AccountId && c.Calendar.Id == ev.CalendarId);
+            var editor = new EventEditorWindow("予定を編集", choices, preselect, draft,
+                allowCalendarSelect: false, allowRecurrenceEdit: recurEditable) { Owner = this };
+            if (editor.ShowDialog() != true || editor.Selected == null) return;
+
+            var patch = editor.Draft;
+            // この回だけの編集では、繰り返しルールを送ると親全体に影響するため送らない
+            if (!recurEditable) patch.RecurFreq = "";
+            await _google.PatchEventAsync(account, ev.CalendarId, targetId, patch.ToJson());
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(this, ex.Message, "予定を編集できませんでした",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task DeleteEventFlowAsync(CalendarEventItem ev)
+    {
+        var account = FindAccount(ev.AccountId);
+        if (account == null) return;
+
+        string targetId = ev.Id;
+        if (ev.IsRecurring)
+        {
+            var scope = new RecurScopeWindow("削除") { Owner = this };
+            if (scope.ShowDialog() != true) return;
+            if (scope.AllInstances && !string.IsNullOrEmpty(ev.RecurringEventId))
+                targetId = ev.RecurringEventId;
+        }
+        else
+        {
+            if (System.Windows.MessageBox.Show(this, $"「{ev.Title}」を削除しますか？", "予定の削除",
+                    System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.OK)
+                return;
+        }
+
+        try
+        {
+            await _google.DeleteEventAsync(account, ev.CalendarId, targetId);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(this, ex.Message, "予定を削除できませんでした",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>ドラッグ＆ドロップで予定を別日へ移す（時刻と長さはそのまま）。</summary>
+    private async Task MoveEventToDateAsync(CalendarEventItem ev, DateTime targetDate)
+    {
+        var account = FindAccount(ev.AccountId);
+        if (account == null) return;
+        var delta = (targetDate.Date - ev.Start.Date).Days;
+        if (delta == 0) return;
+
+        try
+        {
+            if (ev.IsRecurring)
+            {
+                var scope = new RecurScopeWindow("移動") { Owner = this };
+                if (scope.ShowDialog() != true) return;
+                if (scope.AllInstances && !string.IsNullOrEmpty(ev.RecurringEventId))
+                {
+                    var master = await _google.GetEventJsonAsync(account, ev.CalendarId, ev.RecurringEventId);
+                    var d = EventDraft.FromJson(master);
+                    d.Start = d.Start.AddDays(delta);
+                    d.End = d.End.AddDays(delta);
+                    await _google.PatchEventAsync(account, ev.CalendarId, ev.RecurringEventId, d.ToJson());
+                }
+                else
+                {
+                    var d = EventDraft.FromEventItem(ev);
+                    d.Start = d.Start.AddDays(delta);
+                    d.End = ev.IsAllDay ? d.Start.AddDays(1) : ev.End.AddDays(delta);
+                    await _google.PatchEventAsync(account, ev.CalendarId, ev.Id, d.ToJson());
+                }
+            }
+            else
+            {
+                var d = EventDraft.FromEventItem(ev);
+                d.Start = d.Start.AddDays(delta);
+                d.End = ev.IsAllDay ? d.Start.AddDays(1) : ev.End.AddDays(delta);
+                await _google.PatchEventAsync(account, ev.CalendarId, ev.Id, d.ToJson());
+            }
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(this, ex.Message, "予定を移動できませんでした",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+    }
+
     /// <summary>クリックでその日の詳細窓を開く（日セルと同じ挙動）。</summary>
     private void AttachDayDetailClick(FrameworkElement element, DateTime date, List<CalendarEventItem> dayEvents)
     {
         var clickDate = date.Date;
         var clickEvents = dayEvents.ToList();
         element.Cursor = System.Windows.Input.Cursors.Hand;
-        element.MouseLeftButtonUp += (_, _) =>
-        {
-            var win = new DayDetailWindow(clickDate, clickEvents) { Owner = this };
-            win.Show();
-        };
+        element.MouseLeftButtonUp += (_, _) => OpenDayDetail(clickDate, clickEvents);
     }
 
     private UIElement BuildDayCell(
@@ -1163,6 +1350,21 @@ public partial class MainWindow : Window
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 };
                 chip.Child = t;
+                // Google の予定チップはドラッグで別日へ動かせる（日付変更）
+                if (ev.IsGoogleEvent)
+                {
+                    var dragEv = ev;
+                    System.Windows.Point dragStart = default;
+                    chip.PreviewMouseLeftButtonDown += (_, e) => dragStart = e.GetPosition(chip);
+                    chip.MouseMove += (_, e) =>
+                    {
+                        if (e.LeftButton != MouseButtonState.Pressed) return;
+                        var p = e.GetPosition(chip);
+                        if (Math.Abs(p.X - dragStart.X) < 5 && Math.Abs(p.Y - dragStart.Y) < 5) return;
+                        var result = System.Windows.DragDrop.DoDragDrop(chip, dragEv, System.Windows.DragDropEffects.Move);
+                        if (result == System.Windows.DragDropEffects.Move) _suppressNextCellClick = true;
+                    };
+                }
                 // 予定チップにマウスを乗せても、その日の全予定がフロート表示される
                 // （ツールチップは要素ごとに別インスタンスが必要なので都度作る）
                 chip.ToolTip = MakeDayToolTip(date.Date, dayEvents);
@@ -1188,19 +1390,33 @@ public partial class MainWindow : Window
 
         border.Child = panel;
 
-        // 予定がある日はクリックで詳細窓を開く（予定なしの日は何もしない）。
-        // セルはヘッダーではないので、OnMouseLeftButtonDown の DragMove 判定には入らない。
-        if (hasEvents)
+        // ドラッグしてきた予定のドロップ先（日付変更）。Google の予定だけが対象。
+        border.AllowDrop = true;
+        var dropDate = date.Date;
+        border.DragOver += (_, e) =>
         {
-            var clickDate = date.Date;
-            var clickEvents = cellEvents!.ToList();
-            border.Cursor = System.Windows.Input.Cursors.Hand;
-            border.MouseLeftButtonUp += (_, _) =>
-            {
-                var win = new DayDetailWindow(clickDate, clickEvents) { Owner = this };
-                win.Show();
-            };
-        }
+            e.Effects = e.Data.GetDataPresent(typeof(CalendarEventItem))
+                ? System.Windows.DragDropEffects.Move
+                : System.Windows.DragDropEffects.None;
+            e.Handled = true;
+        };
+        border.Drop += async (_, e) =>
+        {
+            if (e.Data.GetData(typeof(CalendarEventItem)) is CalendarEventItem dragEv)
+                await MoveEventToDateAsync(dragEv, dropDate);
+        };
+
+        // セルクリック：予定がある日は詳細窓、無い日は（Google連携があれば）新規登録を開く。
+        // セルはヘッダーではないので、OnMouseLeftButtonDown の DragMove 判定には入らない。
+        var clickDate2 = date.Date;
+        var clickEvents2 = hasEvents ? cellEvents!.ToList() : new List<CalendarEventItem>();
+        border.Cursor = System.Windows.Input.Cursors.Hand;
+        border.MouseLeftButtonUp += (_, _) =>
+        {
+            if (_suppressNextCellClick) { _suppressNextCellClick = false; return; }
+            if (clickEvents2.Count > 0) OpenDayDetail(clickDate2, clickEvents2);
+            else if (WritableChoices().Count > 0) OpenEditorNew(clickDate2);
+        };
 
         return border;
     }

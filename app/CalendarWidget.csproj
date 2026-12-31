@@ -12,8 +12,8 @@
     <Product>TinyCalendar Widget</Product>
     <Title>TinyCalendar Widget</Title>
     <AssemblyName>TinyCalendarWidget</AssemblyName>
-    <Version>0.1.0</Version>
-    <FileVersion>0.1.0.0</FileVersion>
+    <Version>0.2.0</Version>
+    <FileVersion>0.2.0.0</FileVersion>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <!-- RootNamespace stays "CalendarWidget" on purpose: code namespaces are unchanged. -->
     <RootNamespace>CalendarWidget</RootNamespace>

@@ -11,12 +11,28 @@ namespace CalendarWidget;
 /// </summary>
 public partial class DayDetailWindow : Window
 {
-    public DayDetailWindow(DateTime date, List<CalendarEventItem> dayEvents)
+    /// <summary>「＋ 予定を追加」が押された（引数はこの日の日付）。</summary>
+    public event Action<DateTime>? AddRequested;
+
+    /// <summary>予定の「編集」が押された。</summary>
+    public event Action<CalendarEventItem>? EditRequested;
+
+    /// <summary>予定の「削除」が押された。</summary>
+    public event Action<CalendarEventItem>? DeleteRequested;
+
+    private readonly DateTime _date;
+    private readonly bool _canWrite;
+
+    public DayDetailWindow(DateTime date, List<CalendarEventItem> dayEvents, bool canWrite = false)
     {
         InitializeComponent();
+        _date = date.Date;
+        _canWrite = canWrite;
 
         string weekday = "日月火水木金土"[(int)date.DayOfWeek].ToString();
         Title = $"{date:M月d日}（{weekday}）の予定";
+
+        if (canWrite) AddButton.Visibility = Visibility.Visible;
 
         var sorted = dayEvents
             .OrderBy(e => e.IsAllDay ? 0 : 1)
@@ -38,7 +54,9 @@ public partial class DayDetailWindow : Window
         }
     }
 
-    private static UIElement BuildRow(CalendarEventItem ev)
+    private void AddButton_Click(object sender, RoutedEventArgs e) => AddRequested?.Invoke(_date);
+
+    private UIElement BuildRow(CalendarEventItem ev)
     {
         var grid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(10) });
@@ -101,6 +119,28 @@ public partial class DayDetailWindow : Window
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 2, 0, 0),
             });
+        }
+
+        if (_canWrite && ev.IsGoogleEvent)
+        {
+            var buttons = new StackPanel
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                Margin = new Thickness(0, 4, 0, 0),
+            };
+            var editBtn = new System.Windows.Controls.Button { Content = "編集", Padding = new Thickness(10, 2, 10, 2) };
+            var captured = ev;
+            editBtn.Click += (_, _) => EditRequested?.Invoke(captured);
+            var delBtn = new System.Windows.Controls.Button
+            {
+                Content = "削除",
+                Padding = new Thickness(10, 2, 10, 2),
+                Margin = new Thickness(6, 0, 0, 0),
+            };
+            delBtn.Click += (_, _) => DeleteRequested?.Invoke(captured);
+            buttons.Children.Add(editBtn);
+            buttons.Children.Add(delBtn);
+            texts.Children.Add(buttons);
         }
 
         grid.Children.Add(texts);
