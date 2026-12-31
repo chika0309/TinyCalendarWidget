@@ -11,8 +11,17 @@ public sealed class AppSettings
     /// <summary>OAuth クライアントシークレット。DPAPI で暗号化し Base64 にした文字列。</summary>
     public string ClientSecretEncrypted { get; set; } = "";
 
-    /// <summary>表示する週数。2 または 4。</summary>
+    /// <summary>表示する週数。2 / 3 / 4。</summary>
     public int Weeks { get; set; } = 2;
+
+    /// <summary>文字サイズの倍率（%）。100 / 125 / 150 / 175。基本フォントサイズに掛ける。</summary>
+    public int FontScalePercent { get; set; } = 100;
+
+    /// <summary>最後にアップデート確認をした日時（UTC）。確認の間引きに使う。</summary>
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
+    /// <summary>確認で見つかった最新版のバージョン文字列（例 "0.1.0"）。無ければ空。</summary>
+    public string LatestKnownVersion { get; set; } = "";
 
     /// <summary>表示形式。"calendar"（グリッド）または "list"（リスト）。旧設定に無ければ calendar。</summary>
     public string ViewMode { get; set; } = "calendar";

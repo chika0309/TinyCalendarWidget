@@ -10,12 +10,14 @@ public partial class SettingsWindow : Window
 {
     private readonly AppSettings _settings;
     private readonly GoogleService _google;
+    private readonly MainWindow? _mainWindow;
 
-    public SettingsWindow(AppSettings settings, GoogleService google)
+    public SettingsWindow(AppSettings settings, GoogleService google, MainWindow? mainWindow = null)
     {
         InitializeComponent();
         _settings = settings;
         _google = google;
+        _mainWindow = mainWindow;
 
         // 色プレビューを各色テキストボックスの入力に連動させる
         // （この後に行う初期値の代入でも TextChanged が発火してプレビューが更新される）
@@ -33,11 +35,16 @@ public partial class SettingsWindow : Window
         ClientSecretBox.Password = SettingsService.Unprotect(_settings.ClientSecretEncrypted);
 
         ViewModeBox.SelectedIndex = _settings.ViewMode == "list" ? 1 : 0;
-        WeeksBox.SelectedIndex = _settings.Weeks == 4 ? 1 : 0;
+        WeeksBox.SelectedIndex = _settings.Weeks switch { 3 => 1, 4 => 2, _ => 0 };
         RefreshBox.SelectedIndex = _settings.RefreshMinutes switch { 15 => 0, 60 => 2, _ => 1 };
         BgColorBox.Text = _settings.BackgroundColor;
         FgColorBox.Text = _settings.ForegroundColor;
         FontSizeBox.Text = _settings.FontSize.ToString("0");
+        FontScaleBox.SelectedIndex = _settings.FontScalePercent switch { 125 => 1, 150 => 2, 175 => 3, _ => 0 };
+        VersionText.Text = $"現在のバージョン： {UpdateChecker.CurrentVersion}";
+        UpdateStatusText.Text = string.IsNullOrEmpty(_settings.LatestKnownVersion)
+            ? ""
+            : $"新しいバージョン {_settings.LatestKnownVersion} があります。";
         OpacitySlider.Value = Math.Clamp(_settings.Opacity, 0, 1) * 100;
         OpacityValueText.Text = $"{OpacitySlider.Value:0}%";
         ClickThroughCheck.IsChecked = _settings.ClickThrough;
@@ -699,6 +706,54 @@ public partial class SettingsWindow : Window
         }
     }
 
+    // ------------------------------------------------------------------
+    // アップデート確認
+    // ------------------------------------------------------------------
+    private async void CheckUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdateButton.IsEnabled = false;
+        UpdateStatusText.Text = "確認中…";
+        try
+        {
+            string? newer;
+            if (_mainWindow != null)
+            {
+                newer = await _mainWindow.CheckForUpdateNowAsync();
+            }
+            else
+            {
+                var tag = await UpdateChecker.FetchLatestTagAsync();
+                newer = UpdateChecker.NewerVersion(tag);
+                _settings.LastUpdateCheckUtc = DateTime.UtcNow;
+                _settings.LatestKnownVersion = newer ?? "";
+                SettingsService.Save(_settings);
+            }
+            UpdateStatusText.Text = newer != null
+                ? $"新しいバージョン {newer} があります。下のボタンからダウンロードページを開けます。"
+                : "お使いのバージョンが最新です。";
+        }
+        finally
+        {
+            CheckUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private void OpenReleasesButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = UpdateChecker.ReleasesPageUrl,
+                UseShellExecute = true,
+            });
+        }
+        catch
+        {
+            UpdateStatusText.Text = $"ブラウザで開けませんでした。URL: {UpdateChecker.ReleasesPageUrl}";
+        }
+    }
+
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
         // 入力欄に残ったままの iCal があれば、先に自動追加／警告を行う
@@ -707,7 +762,8 @@ public partial class SettingsWindow : Window
         PersistClientCredentials();
 
         _settings.ViewMode = ViewModeBox.SelectedIndex == 1 ? "list" : "calendar";
-        _settings.Weeks = WeeksBox.SelectedIndex == 1 ? 4 : 2;
+        _settings.Weeks = WeeksBox.SelectedIndex switch { 1 => 3, 2 => 4, _ => 2 };
+        _settings.FontScalePercent = FontScaleBox.SelectedIndex switch { 1 => 125, 2 => 150, 3 => 175, _ => 100 };
         _settings.RefreshMinutes = RefreshBox.SelectedIndex switch { 0 => 15, 2 => 60, _ => 30 };
         _settings.BackgroundColor = string.IsNullOrWhiteSpace(BgColorBox.Text) ? "#20242B" : BgColorBox.Text.Trim();
         _settings.ForegroundColor = string.IsNullOrWhiteSpace(FgColorBox.Text) ? "#FFFFFF" : FgColorBox.Text.Trim();

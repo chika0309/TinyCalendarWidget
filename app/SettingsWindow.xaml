@@ -90,6 +90,7 @@
                     <TextBlock Text="表示期間：" VerticalAlignment="Center" Margin="12,0,0,0"/>
                     <ComboBox x:Name="WeeksBox" Width="80" Margin="6,0,0,0">
                         <ComboBoxItem Content="2週間"/>
+                        <ComboBoxItem Content="3週間"/>
                         <ComboBoxItem Content="4週間"/>
                     </ComboBox>
                     <TextBlock Text="自動更新：" VerticalAlignment="Center" Margin="12,0,0,0"/>
@@ -118,6 +119,13 @@
                             Padding="8,3" Margin="6,0,0,0" Click="FgColorPickButton_Click"/>
                     <TextBlock Text="文字サイズ：" VerticalAlignment="Center" Margin="16,0,0,0"/>
                     <TextBox x:Name="FontSizeBox" Width="50" Margin="6,0,0,0"/>
+                    <TextBlock Text="文字倍率：" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                    <ComboBox x:Name="FontScaleBox" Width="80" Margin="6,0,0,0">
+                        <ComboBoxItem Content="100%"/>
+                        <ComboBoxItem Content="125%"/>
+                        <ComboBoxItem Content="150%"/>
+                        <ComboBoxItem Content="175%"/>
+                    </ComboBox>
                 </StackPanel>
 
                 <!-- 色見本パレット（クリックで対応する欄に色をセットする。中身はコードで構築） -->
@@ -160,6 +168,20 @@
                     <Button Content="位置をリセット" Padding="8,2" Margin="10,0,0,0" Click="ResetPositionButton_Click"/>
                 </StackPanel>
                 <TextBlock Text="※ デスクトップ貼り付け中はドラッグ移動が効かない場合があります。その際はここの数値で調整してください。"
+                           FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+                <Separator Margin="0,12"/>
+
+                <TextBlock Text="⑤ アップデート" FontWeight="Bold"/>
+                <TextBlock x:Name="VersionText" Text="" Margin="0,6,0,0"/>
+                <TextBlock x:Name="UpdateStatusText" Text="" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="CheckUpdateButton" Content="今すぐ確認"
+                            Padding="10,3" Click="CheckUpdateButton_Click"/>
+                    <Button x:Name="OpenReleasesButton" Content="ダウンロードページを開く"
+                            Padding="10,3" Margin="8,0,0,0" Click="OpenReleasesButton_Click"/>
+                </StackPanel>
+                <TextBlock Text="起動時にも自動で確認します（前回確認から12時間以上あいた時）。新しいバージョンがある間は、ウィジェットの ⚙ が金色になります。"
                            FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"/>
 
                 <TextBlock x:Name="StatusText" Text="" Margin="0,10,0,0" TextWrapping="Wrap"/>

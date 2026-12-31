@@ -18,6 +18,12 @@ public partial class MainWindow : Window
     private WinForms.ToolStripMenuItem? _clickThroughMenuItem;
     private WinForms.ToolStripMenuItem? _listViewMenuItem;
 
+    /// <summary>実際に使うフォントサイズ（基本サイズ × 文字倍率）。</summary>
+    private double EffFontSize =>
+        _settings.FontSize * (_settings.FontScalePercent is 100 or 125 or 150 or 175
+            ? _settings.FontScalePercent
+            : 100) / 100.0;
+
     private List<CalendarEventItem> _events = new();
     private Dictionary<DateOnly, string> _holidays = new();
     private DateTime _anchorSunday;
@@ -100,6 +106,30 @@ public partial class MainWindow : Window
 
         StartTimer();
         await RefreshAsync();
+        _ = CheckForUpdateThrottledAsync();
+    }
+
+    /// <summary>前回確認から12時間以上あいていれば、GitHub Releases で新版を確認する。</summary>
+    private async Task CheckForUpdateThrottledAsync()
+    {
+        if (_settings.LastUpdateCheckUtc is { } last &&
+            DateTime.UtcNow - last < TimeSpan.FromHours(12))
+        {
+            return;
+        }
+        await CheckForUpdateNowAsync();
+    }
+
+    /// <summary>今すぐアップデート確認を行い、結果を設定に残して ⚙ の色に反映する。</summary>
+    public async Task<string?> CheckForUpdateNowAsync()
+    {
+        var tag = await UpdateChecker.FetchLatestTagAsync();
+        _settings.LastUpdateCheckUtc = DateTime.UtcNow;
+        var newer = UpdateChecker.NewerVersion(tag);
+        _settings.LatestKnownVersion = newer ?? "";
+        SettingsService.Save(_settings);
+        ApplyVisualSettings();
+        return newer;
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -547,7 +577,7 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        var win = new SettingsWindow(_settings, _google) { Owner = this };
+        var win = new SettingsWindow(_settings, _google, this) { Owner = this };
         win.ShowDialog();
 
         // 設定画面が同じインスタンスを書き換えて保存している前提で再適用する
@@ -628,16 +658,24 @@ public partial class MainWindow : Window
 
         var fg = new SolidColorBrush(ParseColor(_settings.ForegroundColor, Colors.White));
         TitleText.Foreground = fg;
-        TitleText.FontSize = _settings.FontSize + 2;
+        TitleText.FontSize = EffFontSize + 2;
         RangeText.Foreground = fg;
-        RangeText.FontSize = _settings.FontSize + 2;
+        RangeText.FontSize = EffFontSize + 2;
         PrevWeekButton.Foreground = fg;
         NextWeekButton.Foreground = fg;
         TodayButton.Foreground = fg;
         RefreshButton.Foreground = fg;
-        SettingsButton.Foreground = fg;
+        // 新版が見つかっている間は ⚙ を金色にする（他のアプリと同じ合図）
+        bool hasUpdate = UpdateChecker.NewerVersion(
+            string.IsNullOrEmpty(_settings.LatestKnownVersion) ? null : "v" + _settings.LatestKnownVersion) != null;
+        SettingsButton.Foreground = hasUpdate
+            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xD7, 0x00))
+            : fg;
+        SettingsButton.ToolTip = hasUpdate
+            ? $"設定（新しいバージョン {_settings.LatestKnownVersion} があります）"
+            : "設定";
         StatusText.Foreground = fg;
-        StatusText.FontSize = Math.Max(9, _settings.FontSize - 2);
+        StatusText.FontSize = Math.Max(9, EffFontSize - 2);
 
         // ラベルはアプリ名「TinyCalendarWidget」固定、期間は RangeText 側に分離する
         TitleText.Text = "TinyCalendarWidget";
@@ -774,7 +812,7 @@ public partial class MainWindow : Window
                 Text = names[i],
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                 FontWeight = FontWeights.Bold,
-                FontSize = _settings.FontSize,
+                FontSize = EffFontSize,
                 Foreground = i == 0
                     ? new SolidColorBrush(Colors.IndianRed)
                     : i == 6
@@ -820,7 +858,7 @@ public partial class MainWindow : Window
         CalendarGrid.RowDefinitions.Clear();
         CalendarGrid.ColumnDefinitions.Clear();
 
-        int weeks = _settings.Weeks is 2 or 4 ? _settings.Weeks : 2;
+        int weeks = _settings.Weeks is 2 or 3 or 4 ? _settings.Weeks : 2;
         for (int c = 0; c < 7; c++)
             CalendarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         for (int r = 0; r < weeks; r++)
@@ -851,7 +889,7 @@ public partial class MainWindow : Window
     {
         ListPanel.Children.Clear();
 
-        int weeks = _settings.Weeks is 2 or 4 ? _settings.Weeks : 2;
+        int weeks = _settings.Weeks is 2 or 3 or 4 ? _settings.Weeks : 2;
         var byDate = GroupEventsByDate();
         bool needShadow = _settings.Opacity < 0.5;
         var fgBrush = new SolidColorBrush(ParseColor(_settings.ForegroundColor, Colors.White));
@@ -878,14 +916,14 @@ public partial class MainWindow : Window
                 Orientation = System.Windows.Controls.Orientation.Horizontal,
             };
             string weekday = "日月火水木金土"[(int)date.DayOfWeek].ToString();
-            var dateText = MakeText($"{date:M/d}（{weekday}）", _settings.FontSize + 1, needShadow);
+            var dateText = MakeText($"{date:M/d}（{weekday}）", EffFontSize + 1, needShadow);
             dateText.Foreground = new SolidColorBrush(dateColor);
             dateText.FontWeight = FontWeights.Bold;
             headerRow.Children.Add(dateText);
 
             if (isToday)
             {
-                var todayText = MakeText("今日", _settings.FontSize, needShadow);
+                var todayText = MakeText("今日", EffFontSize, needShadow);
                 todayText.Foreground = fgBrush;
                 todayText.FontWeight = FontWeights.Bold;
                 todayText.Margin = new Thickness(8, 0, 0, 0);
@@ -893,7 +931,7 @@ public partial class MainWindow : Window
             }
             if (isHoliday)
             {
-                var h = MakeText(holidayName ?? "", _settings.FontSize, needShadow);
+                var h = MakeText(holidayName ?? "", EffFontSize, needShadow);
                 h.Foreground = new SolidColorBrush(Colors.IndianRed);
                 h.Margin = new Thickness(8, 0, 0, 0);
                 headerRow.Children.Add(h);
@@ -917,7 +955,7 @@ public partial class MainWindow : Window
             {
                 if (isToday)
                 {
-                    var empty = MakeText("予定はありません", _settings.FontSize, needShadow);
+                    var empty = MakeText("予定はありません", EffFontSize, needShadow);
                     empty.Foreground = fgBrush;
                     empty.Opacity = 0.65;
                     empty.Margin = new Thickness(14, 1, 0, 1);
@@ -943,25 +981,25 @@ public partial class MainWindow : Window
                 Grid.SetColumn(bar, 0);
                 grid.Children.Add(bar);
 
-                var timeText = MakeText(FormatEventTime(ev), _settings.FontSize, needShadow);
+                var timeText = MakeText(FormatEventTime(ev), EffFontSize, needShadow);
                 timeText.Foreground = fgBrush;
                 // 「HH:mm～HH:mm」が収まる幅を確保してタイトルの左端を揃える
                 // （日またぎの長い表記はこの幅を超えてその分だけ右へずれる）
-                timeText.MinWidth = _settings.FontSize * 8.5;
+                timeText.MinWidth = EffFontSize * 8.5;
                 timeText.Margin = new Thickness(0, 0, 8, 0);
                 timeText.VerticalAlignment = System.Windows.VerticalAlignment.Top;
                 Grid.SetColumn(timeText, 1);
                 grid.Children.Add(timeText);
 
                 var titlePanel = new StackPanel();
-                var titleText = MakeText(ev.Title, _settings.FontSize, needShadow);
+                var titleText = MakeText(ev.Title, EffFontSize, needShadow);
                 titleText.Foreground = fgBrush;
                 titleText.TextWrapping = TextWrapping.Wrap;
                 titlePanel.Children.Add(titleText);
                 if (!string.IsNullOrWhiteSpace(ev.Location))
                 {
                     var loc = MakeText($"📍 {ev.Location.Trim()}",
-                        Math.Max(9, _settings.FontSize - 1), needShadow);
+                        Math.Max(9, EffFontSize - 1), needShadow);
                     loc.Foreground = fgBrush;
                     loc.Opacity = 0.7;
                     loc.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -988,7 +1026,7 @@ public partial class MainWindow : Window
 
         if (!anySection)
         {
-            var empty = MakeText("この期間の予定はありません", _settings.FontSize, needShadow);
+            var empty = MakeText("この期間の予定はありません", EffFontSize, needShadow);
             empty.Foreground = fgBrush;
             empty.Opacity = 0.65;
             empty.Margin = new Thickness(4, 8, 0, 0);
@@ -1061,7 +1099,7 @@ public partial class MainWindow : Window
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var dateText = MakeText(date.Day.ToString(), _settings.FontSize, needShadow);
+        var dateText = MakeText(date.Day.ToString(), EffFontSize, needShadow);
         dateText.Foreground = new SolidColorBrush(dateColor);
         dateText.FontWeight = isToday ? FontWeights.Bold : FontWeights.Normal;
         Grid.SetColumn(dateText, 0);
@@ -1082,7 +1120,7 @@ public partial class MainWindow : Window
                 VerticalAlignment = System.Windows.VerticalAlignment.Center,
             });
             var countText = MakeText(cellEvents!.Count.ToString(),
-                Math.Max(8, _settings.FontSize - 2), needShadow);
+                Math.Max(8, EffFontSize - 2), needShadow);
             countText.Foreground = new SolidColorBrush(
                 ParseColor(_settings.ForegroundColor, Colors.White));
             countText.Margin = new Thickness(3, 0, 0, 0);
@@ -1094,7 +1132,7 @@ public partial class MainWindow : Window
 
         if (isHoliday)
         {
-            var h = MakeText(holidayName ?? "", Math.Max(8, _settings.FontSize - 3), needShadow);
+            var h = MakeText(holidayName ?? "", Math.Max(8, EffFontSize - 3), needShadow);
             h.Foreground = new SolidColorBrush(Colors.IndianRed);
             h.TextTrimming = TextTrimming.CharacterEllipsis;
             panel.Children.Add(h);
@@ -1120,7 +1158,7 @@ public partial class MainWindow : Window
                 var t = new TextBlock
                 {
                     Text = label,
-                    FontSize = Math.Max(8, _settings.FontSize - 2),
+                    FontSize = Math.Max(8, EffFontSize - 2),
                     Foreground = System.Windows.Media.Brushes.White,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 };
@@ -1136,7 +1174,7 @@ public partial class MainWindow : Window
             if (dayEvents.Count > maxLines)
             {
                 var more = MakeText($"+{dayEvents.Count - maxLines}件",
-                    Math.Max(8, _settings.FontSize - 3), needShadow);
+                    Math.Max(8, EffFontSize - 3), needShadow);
                 more.Foreground = new SolidColorBrush(ParseColor(_settings.ForegroundColor, Colors.White));
                 panel.Children.Add(more);
             }
@@ -1182,7 +1220,7 @@ public partial class MainWindow : Window
         {
             Text = $"{date:M月d日}（{weekday}）",
             FontWeight = FontWeights.Bold,
-            FontSize = _settings.FontSize + 1,
+            FontSize = EffFontSize + 1,
             Foreground = System.Windows.Media.Brushes.White,
             Margin = new Thickness(0, 0, 0, 4),
         });
@@ -1213,7 +1251,7 @@ public partial class MainWindow : Window
             row.Children.Add(new TextBlock
             {
                 Text = $"{time} {ev.Title}",
-                FontSize = _settings.FontSize,
+                FontSize = EffFontSize,
                 Foreground = System.Windows.Media.Brushes.White,
             });
 
@@ -1222,7 +1260,7 @@ public partial class MainWindow : Window
                 row.Children.Add(new TextBlock
                 {
                     Text = ev.CalendarName,
-                    FontSize = _settings.FontSize,
+                    FontSize = EffFontSize,
                     Foreground = grayBrush,
                     Margin = new Thickness(6, 0, 0, 0),
                 });
@@ -1234,7 +1272,7 @@ public partial class MainWindow : Window
                 block.Children.Add(new TextBlock
                 {
                     Text = $"📍 {ev.Location.Trim()}",
-                    FontSize = Math.Max(9, _settings.FontSize - 1),
+                    FontSize = Math.Max(9, EffFontSize - 1),
                     Foreground = lightBrush,
                     TextWrapping = TextWrapping.Wrap,
                     MaxWidth = 380,
@@ -1249,7 +1287,7 @@ public partial class MainWindow : Window
                 block.Children.Add(new TextBlock
                 {
                     Text = desc,
-                    FontSize = Math.Max(9, _settings.FontSize - 1),
+                    FontSize = Math.Max(9, EffFontSize - 1),
                     Foreground = grayBrush,
                     TextWrapping = TextWrapping.Wrap,
                     MaxWidth = 380,
