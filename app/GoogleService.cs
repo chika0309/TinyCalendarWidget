@@ -41,15 +41,22 @@ public sealed class GoogleService
 
     private string ClientSecret => SettingsService.Unprotect(_settings.ClientSecretEncrypted);
 
+    // 利用者自身のクライアントが設定されていればそれを、なければ同梱クライアントを使う
+    private string EffectiveClientId =>
+        !string.IsNullOrWhiteSpace(_settings.ClientId) ? _settings.ClientId.Trim() : DefaultOAuth.ClientId;
+
+    private string EffectiveClientSecret =>
+        !string.IsNullOrEmpty(ClientSecret) ? ClientSecret : DefaultOAuth.ClientSecret;
+
     // ------------------------------------------------------------------
     // 初回認可：ブラウザを開き、ループバックで code を受け取りトークンに交換する
     // ------------------------------------------------------------------
     public async Task<AccountSettings> AuthorizeNewAccountAsync(CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(_settings.ClientId))
-            throw new InvalidOperationException("先に設定画面でクライアントIDを入力して保存してください。");
-        if (string.IsNullOrEmpty(ClientSecret))
-            throw new InvalidOperationException("先に設定画面でクライアントシークレットを入力して保存してください。");
+        if (string.IsNullOrWhiteSpace(EffectiveClientId))
+            throw new InvalidOperationException("クライアントIDが設定されていません。設定画面で入力して保存してください。");
+        if (string.IsNullOrEmpty(EffectiveClientSecret))
+            throw new InvalidOperationException("クライアントシークレットが設定されていません。設定画面で入力して保存してください。");
 
         // 空きポートでループバックリスナーを立てる
         var listener = new HttpListener();
@@ -64,7 +71,7 @@ public sealed class GoogleService
 
         var authUrl = AuthEndpoint + "?" + string.Join("&", new[]
         {
-            "client_id=" + Uri.EscapeDataString(_settings.ClientId.Trim()),
+            "client_id=" + Uri.EscapeDataString(EffectiveClientId),
             "redirect_uri=" + Uri.EscapeDataString(redirectUri),
             "response_type=code",
             "scope=" + Uri.EscapeDataString(Scope),
@@ -111,8 +118,8 @@ public sealed class GoogleService
         var tokenJson = await PostTokenAsync(new Dictionary<string, string>
         {
             ["code"] = code,
-            ["client_id"] = _settings.ClientId.Trim(),
-            ["client_secret"] = ClientSecret,
+            ["client_id"] = EffectiveClientId,
+            ["client_secret"] = EffectiveClientSecret,
             ["redirect_uri"] = redirectUri,
             ["grant_type"] = "authorization_code",
             ["code_verifier"] = verifier,
@@ -150,8 +157,8 @@ public sealed class GoogleService
 
         var tokenJson = await PostTokenAsync(new Dictionary<string, string>
         {
-            ["client_id"] = _settings.ClientId.Trim(),
-            ["client_secret"] = ClientSecret,
+            ["client_id"] = EffectiveClientId,
+            ["client_secret"] = EffectiveClientSecret,
             ["refresh_token"] = refreshToken,
             ["grant_type"] = "refresh_token",
         }, ct);

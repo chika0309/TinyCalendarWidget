@@ -23,19 +23,24 @@
                 <Separator Margin="0,12"/>
 
                 <TextBlock Text="① Googleアカウントで連携（任意）" FontWeight="Bold"/>
-                <TextBlock Text="Googleアカウントでログインして取得します。OAuthクライアントの作成が必要です。"
+                <TextBlock Text="Googleアカウントでログインして取得します。通常はそのまま下の「アカウントを追加」を押すだけで連携できます。"
                            TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
-                <Button x:Name="OpenGuideButton" Content="セットアップ手順を開く（README）"
-                        Padding="10,3" Margin="0,6,0,0" HorizontalAlignment="Left"
-                        Click="OpenGuideButton_Click"/>
-                <TextBlock Text="手順はアプリに同梱の README に書いてあります。上のボタンで開けます（ネット版は GitHub のリポジトリにもあります）。"
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button x:Name="OpenGuideButton" Content="使い方を開く（README）"
+                            Padding="10,3" HorizontalAlignment="Left"
+                            Click="OpenGuideButton_Click"/>
+                    <Button x:Name="OpenGoogleGuideButton" Content="Google連携ガイドを開く"
+                            Padding="10,3" Margin="8,0,0,0" HorizontalAlignment="Left"
+                            Click="OpenGoogleGuideButton_Click"/>
+                </StackPanel>
+                <TextBlock Text="ドキュメントはアプリに同梱されています。Google連携の詳しい説明（自分のクライアントを使う手順など）は連携ガイドに分けてあります。"
                            TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
-                <TextBlock Text="OAuthクライアント（ご自身の Google Cloud で作成）" Margin="0,8,0,0"/>
+                <TextBlock Text="OAuthクライアント（任意：ご自身のものを使う場合のみ入力）" Margin="0,8,0,0"/>
                 <TextBlock Text="クライアントID" Margin="0,8,0,2"/>
                 <TextBox x:Name="ClientIdBox"/>
                 <TextBlock Text="クライアントシークレット" Margin="0,8,0,2"/>
                 <PasswordBox x:Name="ClientSecretBox"/>
-                <TextBlock Text="※ アプリを「本番環境」に公開していないと連携は7日で切れます。公開の手順も README にあります。"
+                <TextBlock Text="※ 空欄の場合はアプリ同梱のクライアントを使います。ご自身のクライアントを使う場合は、Google Cloud 側で「本番環境」への公開が必要です（手順は README）。"
                            TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,4,0,0"/>
 
                 <Separator Margin="0,12"/>

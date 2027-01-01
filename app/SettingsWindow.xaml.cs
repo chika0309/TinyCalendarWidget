@@ -706,13 +706,19 @@ public partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>同梱の README（セットアップ手順）を開く。無ければ GitHub のリポジトリを開く。</summary>
-    private void OpenGuideButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>同梱の README（使い方）を開く。無ければ GitHub のリポジトリを開く。</summary>
+    private void OpenGuideButton_Click(object sender, RoutedEventArgs e) =>
+        OpenBundledDoc("README.txt", "https://github.com/chika0309/TinyCalendarWidget");
+
+    /// <summary>同梱の Google 連携ガイドを開く。無ければ GitHub 上の同ファイルを開く。</summary>
+    private void OpenGoogleGuideButton_Click(object sender, RoutedEventArgs e) =>
+        OpenBundledDoc("SETUP-GOOGLE.txt",
+            "https://github.com/chika0309/TinyCalendarWidget/blob/main/app/SETUP-GOOGLE.md");
+
+    private void OpenBundledDoc(string fileName, string fallbackUrl)
     {
-        string local = System.IO.Path.Combine(AppContext.BaseDirectory, "README.txt");
-        string target = System.IO.File.Exists(local)
-            ? local
-            : "https://github.com/chika0309/TinyCalendarWidget";
+        string local = System.IO.Path.Combine(AppContext.BaseDirectory, fileName);
+        string target = System.IO.File.Exists(local) ? local : fallbackUrl;
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo

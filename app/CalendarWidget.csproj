@@ -12,8 +12,8 @@
     <Product>TinyCalendar Widget</Product>
     <Title>TinyCalendar Widget</Title>
     <AssemblyName>TinyCalendarWidget</AssemblyName>
-    <Version>0.2.3</Version>
-    <FileVersion>0.2.3.0</FileVersion>
+    <Version>0.3.0</Version>
+    <FileVersion>0.3.0.0</FileVersion>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <!-- RootNamespace stays "CalendarWidget" on purpose: code namespaces are unchanged. -->
     <RootNamespace>CalendarWidget</RootNamespace>
@@ -27,6 +27,10 @@
     <!-- セットアップ手順（README）を exe と同じフォルダに同梱する。
          設定画面のボタンからそのまま開けるようにするため -->
     <None Include="README.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+    <None Include="SETUP-GOOGLE.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
