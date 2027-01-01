@@ -23,8 +23,11 @@ public sealed class GoogleService
     private const string UserInfoEndpoint = "https://openidconnect.googleapis.com/v1/userinfo";
     private const string CalendarBase = "https://www.googleapis.com/calendar/v3";
 
+    // 必要最小限のスコープに絞る（Google のアプリ確認でも説明しやすくなる）。
+    // calendar.events = 予定の読み書き、calendarlist.readonly = カレンダー一覧の取得。
     private const string Scope =
-        "https://www.googleapis.com/auth/calendar " +
+        "https://www.googleapis.com/auth/calendar.events " +
+        "https://www.googleapis.com/auth/calendar.calendarlist.readonly " +
         "https://www.googleapis.com/auth/userinfo.email openid";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
