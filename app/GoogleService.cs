@@ -375,12 +375,25 @@ public sealed class GoogleService
     /// <summary>書き込みエラーを、利用者向けの言葉に寄せて包む。403 は旧スコープ連携の可能性が高い。</summary>
     private static InvalidOperationException WrapWriteError(System.Net.HttpStatusCode status, string body)
     {
+        if (IsScopeInsufficient(body))
+            return new InvalidOperationException(ScopeInsufficientMessage);
         if ((int)status == 403)
             return new InvalidOperationException(
                 "Google への書き込みが許可されませんでした。読み取り専用の権限で連携しているアカウントは書き込めません。" +
                 "設定画面でそのアカウントを一度削除し、追加し直してください（連携のやり直しで書き込み権限が付きます）。\n" + body);
         return new InvalidOperationException($"Google API エラー ({(int)status}): {body}");
     }
+
+    private static bool IsScopeInsufficient(string body) =>
+        body.Contains("ACCESS_TOKEN_SCOPE_INSUFFICIENT") ||
+        body.Contains("insufficient authentication scopes") ||
+        body.Contains("Insufficient Permission");
+
+    private const string ScopeInsufficientMessage =
+        "カレンダーへのアクセス権限が不足しています。連携のとき、Google の同意画面で" +
+        "カレンダーの許可にチェックが入っていなかった可能性があります。" +
+        "設定画面でそのアカウントを一度削除し、「アカウントを追加」から連携し直してください。" +
+        "その際、同意画面でカレンダーへのアクセスを許可してください。";
 
     /// <summary>
     /// Google の説明文（description）は HTML で入っていることがあるため、
@@ -402,7 +415,11 @@ public sealed class GoogleService
         using var res = await Http.SendAsync(req, ct);
         string body = await res.Content.ReadAsStringAsync(ct);
         if (!res.IsSuccessStatusCode)
+        {
+            if (IsScopeInsufficient(body))
+                throw new InvalidOperationException(ScopeInsufficientMessage);
             throw new InvalidOperationException($"Google API エラー ({(int)res.StatusCode}): {body}");
+        }
         return JsonDocument.Parse(body);
     }
 
