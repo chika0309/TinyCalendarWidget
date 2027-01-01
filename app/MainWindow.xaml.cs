@@ -60,9 +60,11 @@ public partial class MainWindow : Window
         BuildWeekdayHeader();
         VersionText.Text = "v" + UpdateChecker.CurrentVersion;
 
-        // オフラインキャッシュを先に描いて、起動直後から予定が見えるようにする
+        // オフラインキャッシュを先に描いて、起動直後から予定が見えるようにする。
+        // ただし、すでに削除されたアカウントや、表示を外したカレンダーの予定は
+        // キャッシュに残っていても表示しない（現在の設定に残っている分だけ使う）。
         var cache = SettingsService.LoadEventCache();
-        if (cache != null) _events = cache.Events;
+        if (cache != null) _events = FilterToConfiguredSources(cache.Events);
         BuildCalendar();
 
         StateChanged += MainWindow_StateChanged;
@@ -77,6 +79,23 @@ public partial class MainWindow : Window
         };
 
         _timer.Tick += async (_, _) => await RefreshAsync();
+    }
+
+    /// <summary>現在の設定に残っている取得元（表示中のカレンダー）の予定だけに絞る。
+    /// アカウント削除やカレンダーの非表示化が、キャッシュ経由で表示に残らないようにするため。</summary>
+    private List<CalendarEventItem> FilterToConfiguredSources(List<CalendarEventItem> events)
+    {
+        return events.Where(ev =>
+        {
+            if (!string.IsNullOrEmpty(ev.AccountId))
+            {
+                var account = _settings.Accounts.FirstOrDefault(a => a.Id == ev.AccountId);
+                return account != null &&
+                       account.Calendars.Any(c => c.Id == ev.CalendarId && c.Visible);
+            }
+            // iCal 由来（CalendarId は "ical:" + フィード名）
+            return _settings.ICalCalendars.Any(f => f.Visible && ev.CalendarId == "ical:" + f.Name);
+        }).ToList();
     }
 
     // ------------------------------------------------------------------
@@ -761,6 +780,13 @@ public partial class MainWindow : Window
             if (anySuccess)
             {
                 _events = fetched;
+                SettingsService.SaveEventCache(_events);
+            }
+            else if (sourceCount == 0)
+            {
+                // 取得元が1つも無い（アカウント削除・全カレンダー非表示など）場合は、
+                // 前回の予定を残さず消す。残すと「連携を消したのに予定が見える」状態になる。
+                _events = new List<CalendarEventItem>();
                 SettingsService.SaveEventCache(_events);
             }
 
